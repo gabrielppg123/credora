@@ -36,3 +36,6 @@ Na análise SonarQube registrada: cobertura de 13,4%, duplicação de 0%, manute
 | Entrega | `azure-pipelines.yml`, `infra/cloud` |
 
 O pipeline Azure DevOps e os caminhos GKE/AKS estão preparados para integração com infraestrutura existente, sem execução registrada. O Kubernetes local foi validado anteriormente; a criação automatizada do Secret foi verificada localmente e será exercitada em cluster disponível.
+
+## Regressao - 14/12/2026
+Maven verify aprovado. Backend saudavel. Nove verificacoes funcionais aprovadas apos a automatizacao das credenciais.
