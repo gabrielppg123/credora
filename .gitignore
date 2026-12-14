@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+**/target/
+**/node_modules/
+**/dist/
+**/.angular/
+**/.idea/
+**/*.iml
+**/.vscode/
+*.log
+**/coverage/
+
+# Python
+**/__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/

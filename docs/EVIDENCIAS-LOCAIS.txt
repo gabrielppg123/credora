@@ -1,0 +1,11 @@
+Credora V1 — Registro de validação
+
+PostgreSQL: 9 verificações de API/integração aprovadas.
+IBM Db2: 9 verificações de API/integração aprovadas.
+Kubernetes local: 9 verificações de API/integração aprovadas.
+JUnit: 4 testes aprovados.
+Cucumber: 2 cenários aprovados.
+SonarQube: Quality Gate aprovado.
+
+Escopo, rastreabilidade e evolução: docs/VALIDACAO.md.
+Configuração segura: recuperação do .env e compatibilidade com Veltrix verificadas; Docker Compose aceitou a configuração atualizada. Manifesto de Secret validado localmente, sem alteração do cluster.

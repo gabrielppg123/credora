@@ -1,0 +1,92 @@
+trigger:
+  branches:
+    include: [main]
+parameters:
+  - name: publicar
+    type: boolean
+    default: false
+  - name: implantar
+    type: boolean
+    default: false
+  - name: registryConnection
+    type: string
+    default: 'credora-registry'
+  - name: registryHost
+    type: string
+    default: 'registro-exemplo.azurecr.io'
+  - name: kubernetesConnection
+    type: string
+    default: 'credora-kubernetes'
+  - name: executarSonar
+    type: boolean
+    default: false
+pool:
+  vmImage: ubuntu-latest
+stages:
+  - stage: CI
+    jobs:
+      - job: BuildTest
+        steps:
+          - task: JavaToolInstaller@0
+            inputs: {versionSpec: '17', jdkArchitectureOption: x64, jdkSourceOption: PreInstalled}
+          - script: mvn -B -ntp -f backend/pom.xml verify
+            displayName: Java 17 - JUnit, Cucumber e JaCoCo
+          - task: PublishTestResults@2
+            condition: succeededOrFailed()
+            inputs: {testResultsFormat: JUnit, testResultsFiles: 'backend/target/surefire-reports/TEST-*.xml', failTaskOnFailedTests: true}
+          - task: PublishCodeCoverageResults@2
+            inputs: {summaryFileLocation: '$(System.DefaultWorkingDirectory)/backend/target/site/jacoco/jacoco.xml'}
+          - ${{ if eq(parameters.executarSonar, true) }}:
+            - script: mvn -B -ntp -f backend/pom.xml org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar -Dsonar.qualitygate.wait=true
+              displayName: SonarQube - Quality Gate
+              env:
+                SONAR_TOKEN: $(SONAR_TOKEN)
+                SONAR_HOST_URL: $(SONAR_HOST_URL)
+          - task: NodeTool@0
+            inputs: {versionSpec: '22.x'}
+          - script: npm install --no-audit --no-fund && npm run build
+            workingDirectory: frontend
+            displayName: Build Angular
+          - publish: backend/target/credora-1.0.0.jar
+            artifact: backend
+          - publish: frontend/dist/credora/browser
+            artifact: frontend
+  - ${{ if eq(parameters.publicar, true) }}:
+    - stage: Imagens
+      dependsOn: CI
+      jobs:
+        - job: Push
+          steps:
+            - task: Docker@2
+              inputs:
+                command: buildAndPush
+                containerRegistry: ${{ parameters.registryConnection }}
+                repository: credora-backend
+                Dockerfile: backend/Dockerfile
+                buildContext: backend
+                tags: $(Build.BuildId)
+            - task: Docker@2
+              inputs:
+                command: buildAndPush
+                containerRegistry: ${{ parameters.registryConnection }}
+                repository: credora-frontend
+                Dockerfile: frontend/Dockerfile
+                buildContext: frontend
+                tags: $(Build.BuildId)
+  - ${{ if and(eq(parameters.publicar, true), eq(parameters.implantar, true)) }}:
+    - stage: CD
+      dependsOn: Imagens
+      jobs:
+        - job: Deploy
+          steps:
+            - bash: |
+                sed -e 's|image: credora-backend:1.0.0|image: ${{ parameters.registryHost }}/credora-backend:$(Build.BuildId)|' -e 's|image: credora-frontend:1.0.0|image: ${{ parameters.registryHost }}/credora-frontend:$(Build.BuildId)|' infra/k8s/apps.yaml > $(Build.ArtifactStagingDirectory)/apps.yaml
+              displayName: Preparar manifesto com tags da build
+            - task: KubernetesManifest@1
+              inputs:
+                action: deploy
+                connectionType: kubernetesServiceConnection
+                kubernetesServiceConnection: ${{ parameters.kubernetesConnection }}
+                namespace: credora
+                manifests: $(Build.ArtifactStagingDirectory)/apps.yaml
+                rolloutStatusTimeout: '300'
